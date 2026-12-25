@@ -96,6 +96,11 @@ function setup_phy(phy, config, data) {
 		rxantenna: config.rxantenna
 	});
 
+	if (fs.access(`/sys/class/ieee80211/${phy}/antenna_gain`, 'w')) {
+		let antenna_gain = config.antenna_gain ?? 'default';
+		fs.writefile(`/sys/class/ieee80211/${phy}/antenna_gain`, `${antenna_gain}`);
+	}
+
 	if (config.txpower != null)
 		config.txpower = 'fixed ' + config.txpower + '00';
 	else
