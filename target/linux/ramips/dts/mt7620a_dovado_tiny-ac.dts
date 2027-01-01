@@ -116,31 +116,15 @@
 	pinctrl-names = "default";
 	pinctrl-0 = <&rgmii1_pins &rgmii2_pins &mdio_pins>;
 
-	mediatek,portmap = "llllw";
-
-	port@4 {
-		status = "okay";
-		phy-mode = "rgmii";
-		phy-handle = <&phy4>;
-	};
-
-	port@5 {
-		status = "okay";
-		phy-mode = "rgmii";
-		phy-handle = <&phy5>;
-	};
-
 	mdio-bus {
 		status = "okay";
 
 		phy4: ethernet-phy@4 {
 			reg = <4>;
-			phy-mode = "rgmii";
 		};
 
 		phy5: ethernet-phy@5 {
 			reg = <5>;
-			phy-mode = "rgmii";
 		};
 	};
 };
@@ -148,6 +132,37 @@
 &gsw {
 	mediatek,port4-gmac;
 	mediatek,ephy-base = /bits/ 8 <8>;
+
+	ports {
+		#address-cells = <1>;
+		#size-cells = <0>;
+
+		port@4 {
+			reg = <4>;
+			label = "wan";
+			phy-handle = <&phy4>;
+			phy-mode = "rgmii-id";
+		};
+
+		port@5 {
+			reg = <5>;
+			label = "lan";
+			phy-handle = <&phy5>;
+			phy-mode = "rgmii-id";
+		};
+
+		port@6 {
+			reg = <6>;
+			ethernet = <&ethernet>;
+			phy-mode = "rgmii";
+
+			fixed-link {
+				speed = <1000>;
+				full-duplex;
+				pause;
+			};
+		};
+	};
 };
 
 &pcie {
