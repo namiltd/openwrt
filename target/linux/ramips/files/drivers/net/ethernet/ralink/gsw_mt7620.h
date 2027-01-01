@@ -149,7 +149,8 @@ struct mt7620_gsw {
 
 void mtk_switch_w32(struct mt7620_gsw *gsw, u32 val, unsigned reg);
 u32 mtk_switch_r32(struct mt7620_gsw *gsw, unsigned reg);
-int mt7620_gsw_config_rgmii1(struct mt7620_gsw *gsw, phy_interface_t interface);
+int mt7620_gsw_config_rgmii(struct mt7620_gsw *gsw, int port,
+			    phy_interface_t interface);
 int mtk_gsw_init(struct fe_priv *priv);
 #if IS_ENABLED(CONFIG_NET_DSA_MT7620)
 int mt7620_gsw_dsa_device_register(struct mt7620_gsw *gsw,

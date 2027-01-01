@@ -37,8 +37,12 @@ u32 mtk_switch_r32(struct mt7620_gsw *gsw, unsigned reg)
 }
 EXPORT_SYMBOL_GPL(mtk_switch_r32);
 
-int mt7620_gsw_config_rgmii1(struct mt7620_gsw *gsw, phy_interface_t interface)
+int mt7620_gsw_config_rgmii(struct mt7620_gsw *gsw, int port,
+			    phy_interface_t interface)
 {
+	/* port 4 is RGMII2 (GPC2), port 5 is RGMII1 (GPC1) */
+	unsigned int reg = port == 4 ? GSW_REG_GPC2 : GSW_REG_GPC1;
+	int shift = port == 4 ? 14 : 12;
 	u32 mode, val;
 	u32 delay_mask = GSW_REG_GPCx_TXDELAY | GSW_REG_GPCx_RXDELAY;
 	u32 delay_val = 0;
@@ -67,20 +71,20 @@ int mt7620_gsw_config_rgmii1(struct mt7620_gsw *gsw, phy_interface_t interface)
 	}
 
 	val = rt_sysc_r32(SYSC_REG_CFG1);
-	val &= ~(3 << 12);
-	val |= mode << 12;
+	val &= ~(3 << shift);
+	val |= mode << shift;
 	rt_sysc_w32(val, SYSC_REG_CFG1);
 
 	mutex_lock(&gsw->reg_mutex);
-	val = mtk_switch_r32(gsw, GSW_REG_GPC1);
+	val = mtk_switch_r32(gsw, reg);
 	val &= ~delay_mask;
 	val |= delay_val & delay_mask;
-	mtk_switch_w32(gsw, val, GSW_REG_GPC1);
+	mtk_switch_w32(gsw, val, reg);
 	mutex_unlock(&gsw->reg_mutex);
 
 	return 0;
 }
-EXPORT_SYMBOL_GPL(mt7620_gsw_config_rgmii1);
+EXPORT_SYMBOL_GPL(mt7620_gsw_config_rgmii);
 
 static irqreturn_t gsw_interrupt_mt7620(int irq, void *_priv)
 {

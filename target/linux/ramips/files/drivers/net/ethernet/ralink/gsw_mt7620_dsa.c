@@ -19,7 +19,6 @@
 
 #define MT7620_DSA_NUM_PORTS		7
 #define MT7620_DSA_CPU_PORT		6
-#define MT7620_DSA_EXTERNAL_PORT	5
 #define MT7620_DSA_INTERNAL_PORTS	GENMASK(4, 0)
 #define MT7620_DSA_ALL_PORTS		GENMASK(6, 0)
 
@@ -134,7 +133,7 @@
 /*
  * At minimum-sized line-rate traffic, the 16-bit packet counters wrap in
  * about 440 ms on the 100BASE-T user ports and 44 ms on 1000BASE-T ports.
- * Sample the CPU port and any active external 1000BASE-T port every 20 ms,
+ * Sample the CPU port and any active 1000BASE-T user port every 20 ms,
  * and the full port set every tenth tick (200 ms), keeping all counters well
  * inside their wrap intervals.
  */
@@ -251,13 +250,11 @@ static void mt7620_gsw_mib_work(struct work_struct *work)
 	struct mt7620_gsw *gsw =
 		container_of(to_delayed_work(work), struct mt7620_gsw, mib_work);
 	/*
-	 * Fast polling covers the CPU port and port 5 when linked at
+	 * Fast polling covers the CPU port and any user port linked at
 	 * 1 Gbit/s. All ports are sampled every tenth tick.
-	 * Revisit this selection when adding more Gigabit user ports.
 	 */
 	unsigned long ports = BIT(MT7620_DSA_CPU_PORT) |
-			      (READ_ONCE(gsw->mib_gige_ports) &
-			       BIT(MT7620_DSA_EXTERNAL_PORT));
+			      READ_ONCE(gsw->mib_gige_ports);
 
 	if (++gsw->mib_port_intervals == MT7620_MIB_PORT_INTERVALS) {
 		ports |= MT7620_DSA_ALL_PORTS;
@@ -1213,6 +1210,12 @@ static int mt7620_gsw_pmcr_speed(int speed)
 	}
 }
 
+/* Port 5 is always external, port 4 only if it is not wired to its EPHY. */
+static bool mt7620_gsw_port_is_external(struct mt7620_gsw *gsw, int port)
+{
+	return port == 5 || (port == 4 && !gsw->port4_ephy);
+}
+
 static void mt7620_gsw_mac_config(struct phylink_config *config,
 				  unsigned int mode,
 				  const struct phylink_link_state *state)
@@ -1221,10 +1224,10 @@ static void mt7620_gsw_mac_config(struct phylink_config *config,
 	struct mt7620_gsw *gsw = dp->ds->priv;
 	int ret;
 
-	if (dp->index != MT7620_DSA_EXTERNAL_PORT)
+	if (!mt7620_gsw_port_is_external(gsw, dp->index))
 		return;
 
-	ret = mt7620_gsw_config_rgmii1(gsw, state->interface);
+	ret = mt7620_gsw_config_rgmii(gsw, dp->index, state->interface);
 	if (ret)
 		dev_err(gsw->dev, "port %d: unsupported PHY interface %d\n",
 			dp->index, state->interface);
@@ -1293,15 +1296,12 @@ static const struct phylink_mac_ops mt7620_gsw_phylink_mac_ops = {
 static void mt7620_gsw_phylink_get_caps(struct dsa_switch *ds, int port,
 					struct phylink_config *config)
 {
+	struct mt7620_gsw *gsw = ds->priv;
+
 	bitmap_zero(config->supported_interfaces, PHY_INTERFACE_MODE_MAX);
 	config->mac_capabilities = MAC_SYM_PAUSE | MAC_ASYM_PAUSE;
 
-	if (port >= 0 && BIT(port) & MT7620_DSA_INTERNAL_PORTS) {
-		__set_bit(PHY_INTERFACE_MODE_MII,
-			  config->supported_interfaces);
-		config->mac_capabilities |= MAC_10HD | MAC_10FD |
-					    MAC_100HD | MAC_100FD;
-	} else if (port == MT7620_DSA_EXTERNAL_PORT) {
+	if (mt7620_gsw_port_is_external(gsw, port)) {
 		phy_interface_set_rgmii(config->supported_interfaces);
 		__set_bit(PHY_INTERFACE_MODE_MII,
 			  config->supported_interfaces);
@@ -1310,6 +1310,11 @@ static void mt7620_gsw_phylink_get_caps(struct dsa_switch *ds, int port,
 		config->mac_capabilities |= MAC_10HD | MAC_10FD |
 					    MAC_100HD | MAC_100FD |
 					    MAC_1000FD;
+	} else if (port >= 0 && BIT(port) & MT7620_DSA_INTERNAL_PORTS) {
+		__set_bit(PHY_INTERFACE_MODE_MII,
+			  config->supported_interfaces);
+		config->mac_capabilities |= MAC_10HD | MAC_10FD |
+					    MAC_100HD | MAC_100FD;
 	} else if (port == MT7620_DSA_CPU_PORT) {
 		phy_interface_set_rgmii(config->supported_interfaces);
 		config->mac_capabilities |= MAC_10HD | MAC_10FD |
