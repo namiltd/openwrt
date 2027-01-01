@@ -8,13 +8,15 @@ ramips_setup_interfaces()
 	local board="$1"
 
 	case $board in
+	dovado,tiny-ac)
+		ucidef_set_interfaces_lan_wan "lan" "wan"
+		;;
 	aigale,ai-br100|\
 	alfa-network,ac1200rm|\
 	asus,rt-n12p|\
 	dlink,dwr-116-a1|\
 	dlink,dwr-921-c1|\
 	dlink,dwr-922-e2|\
-	dovado,tiny-ac|\
 	hongdian,h8922-v30|\
 	ohyeah,oy-0001|\
 	phicomm,psg1208|\

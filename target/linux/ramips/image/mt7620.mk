@@ -18,6 +18,11 @@ define Build/elecom-header
 		--owner=0 --group=0 -f $@ -C $(KDIR) v_0.0.0.bin v_0.0.0.md5
 endef
 
+define Device/dsa-migration
+  DEVICE_COMPAT_VERSION := 1.1
+  DEVICE_COMPAT_MESSAGE := Config cannot be migrated from swconfig to DSA
+endef
+
 define Device/aigale_ai-br100
   SOC := mt7620a
   IMAGE_SIZE := 7936k
@@ -404,11 +409,12 @@ endef
 TARGET_DEVICES += domywifi_dw22d
 
 define Device/dovado_tiny-ac
+  $(Device/dsa-migration)
   SOC := mt7620a
   IMAGE_SIZE := 7872k
   DEVICE_VENDOR := Dovado
   DEVICE_MODEL := Tiny AC
-  DEVICE_PACKAGES := kmod-mt76x0e kmod-usb2 kmod-usb-ohci
+  DEVICE_PACKAGES := kmod-mt76x0e kmod-usb2 kmod-usb-ohci kmod-dsa-mt7620 -swconfig
   SUPPORTED_DEVICES += tiny-ac
 endef
 TARGET_DEVICES += dovado_tiny-ac
